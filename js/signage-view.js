@@ -4,6 +4,7 @@ import { defaultPoint, getPoint } from "./data/observation-points.js";
 import { getPrefecture, regionOf } from "./data/prefectures.js";
 import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js";
 import { formatStamp, nextForecastRefreshDelay } from "./services/jma-common.js";
+import { hasLastGood } from "./services/cache.js";
 import { settingsForSignage } from "./store.js";
 import { applyDesignTokens, fitFixedScreen, measureVisibleBox, FIXED_DESIGN } from "./viewport.js";
 
@@ -104,15 +105,16 @@ export async function mountSignage(root, options = {}) {
   els.screen.dataset.content = content.id;
   els.title.textContent = `${prefecture.name}｜${content.name}`;
   if (!quiet) {
-    els.stamp.textContent = "データ取得中";
     els.point.textContent = prefecture.national ? "" : (point ? `観測地点 ${point.name}` : "");
     els.attr.textContent = MAP_ATTRIBUTION;
-    els.panel.innerHTML = `
-      <div class="panel-kicker">${content.name}</div>
-      <div class="panel-area">${prefecture.name}${!prefecture.national && point ? `／${point.name}` : ""}</div>
-      <p class="wx-hint">${content.description}</p>
-      <div class="time-grid"><div><span class="k">対象地域</span><strong>${regionOf(prefecture.slug).name}</strong></div></div>
-    `;
+    if (!hasLastGood() && !els.panel.querySelector(".time-one")) {
+      els.panel.innerHTML = `
+        <div class="panel-kicker">${content.name}</div>
+        <div class="panel-area">${prefecture.name}${!prefecture.national && point ? `／${point.name}` : ""}</div>
+        <p class="wx-hint">${content.description}</p>
+        <div class="time-grid"><div><span class="k">対象地域</span><strong>${regionOf(prefecture.slug).name}</strong></div></div>
+      `;
+    }
     applyDesignTokens(els.screen, { common });
     applyVisibility(els, common);
   }
@@ -135,15 +137,6 @@ export async function mountSignage(root, options = {}) {
   window.addEventListener("resize", fitTo);
   cleanups.push(() => window.removeEventListener("resize", fitTo));
 
-  if (!map) {
-    map = await createMap(els.mapCanvas, {
-      prefecture,
-      point,
-      interactive: !!options.interactive
-    });
-  }
-  if (!quiet) fitTo();
-
   const ctx = {
     prefecture,
     content,
@@ -164,22 +157,31 @@ export async function mountSignage(root, options = {}) {
     refreshNow?.();
   };
 
-  const applyData = async (isQuiet) => {
+  const applyData = async (isQuiet, cacheOnly = false) => {
     ctx.quiet = isQuiet;
+    ctx.cacheOnly = cacheOnly;
     ctx.map = map;
     const data = await render(ctx);
     const dataAt = data?.dataUpdatedAt || data?.reportAt || null;
     if (data?.ok) {
       els.stamp.textContent = dataAt
-        ? `${formatStamp(dataAt)}更新${data.fromCache ? "（前回データ）" : ""}`
-        : "更新時刻を確認中";
-    } else if (!isQuiet) {
-      els.stamp.textContent = "気象データを取得できませんでした";
+        ? `${formatStamp(dataAt)}更新`
+        : els.stamp.textContent;
     }
     return data;
   };
 
-  const data = await applyData(quiet);
+  const cached = await applyData(true, true);
+  if (!map) {
+    map = await createMap(els.mapCanvas, {
+      prefecture,
+      point,
+      interactive: !!options.interactive
+    });
+    ctx.map = map;
+  }
+  if (!quiet) fitTo();
+  const data = await applyData(!!cached?.ok || quiet, false);
   const api = {
     prefecture,
     content,

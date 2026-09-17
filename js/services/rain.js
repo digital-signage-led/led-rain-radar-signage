@@ -50,10 +50,15 @@ function weeklyPops(weekly, mapping) {
   return days;
 }
 
-export async function fetchRainForecast({ prefecture, pointId }) {
+export async function fetchRainForecast({ prefecture, pointId, cacheFirst = false }) {
   const pref = getPrefecture(prefecture);
   const point = getPoint(pointId, pref.slug) || defaultPoint(pref.slug);
   const key = cacheKey(pref.slug, "rain_forecast", point?.id);
+  if (cacheFirst) {
+    const cached = loadLastGood(key);
+    if (cached) return { ...cached, ok: true, fromCache: true, fetchedAt: cached.fetchedAt || new Date() };
+    return { ok: false, fromCache: false };
+  }
   const office = resolveOffice(point?.jmaOffice || pref.dataId);
   try {
     const forecast = await fetchJson(FORECAST_URL(office));

@@ -59,24 +59,35 @@ function kindLabel(frame, nowDate) {
   return min <= 0 ? "現在" : `+${min}分`;
 }
 
-export async function renderRainCombined(ctx) {
-  const panel = ctx.els.panel;
-  const [forecast, tiles] = await Promise.all([
-    fetchRainForecast({ prefecture: ctx.prefecture.slug, pointId: ctx.point?.id }),
+function prefetchIcon(url) {
+  if (!url || prefetchIcon.seen?.has(url)) return;
+  prefetchIcon.seen = prefetchIcon.seen || new Set();
+  prefetchIcon.seen.add(url);
+  const img = new Image();
+  img.referrerPolicy = "no-referrer";
+  img.src = url;
+}
+
+function loadPair(ctx, cacheFirst, force) {
+  return Promise.all([
+    fetchRainForecast({
+      prefecture: ctx.prefecture.slug,
+      pointId: ctx.point?.id,
+      cacheFirst
+    }),
     fetchFutureRain({
       prefecture: ctx.prefecture.slug,
       pointId: ctx.point?.id,
       futureMinutes: Math.max(900, Number(ctx.contentSettings.futureMinutes) || 900),
       national: !!ctx.prefecture.national,
-      force: !!ctx.quiet
+      force,
+      cacheFirst
     })
   ]);
+}
 
-  if (!forecast.ok && !tiles.ok) {
-    if (!ctx.quiet) panel.innerHTML = errorPanel(forecast.message || tiles.message);
-    return forecast;
-  }
-
+function paintRain(ctx, forecast, tiles) {
+  const panel = ctx.els.panel;
   const national = !!ctx.prefecture.national;
   const temps = !national && forecast.ok && ctx.contentSettings.showTemps !== false && (forecast.tempMin != null || forecast.tempMax != null)
     ? (forecast.tempMin != null && forecast.tempMax != null && forecast.tempMin !== forecast.tempMax
@@ -86,6 +97,7 @@ export async function renderRainCombined(ctx) {
 
   const nowDate = tiles.frames?.length ? frameDate(tiles.frames[0]) : null;
   ctx.playNowDate = nowDate;
+  prefetchIcon(forecast.weatherIcon);
 
   const panelHtml = `
     <div class="panel-area">${national ? "全国" : (forecast.areaName || ctx.prefecture.name)}</div>
@@ -111,7 +123,6 @@ export async function renderRainCombined(ctx) {
     <div class="time-one">
       <span>更新</span>
       <strong>${formatStamp(tiles.dataUpdatedAt || forecast.reportAt)}</strong>
-      ${tiles.fromCache || forecast.fromCache ? `<em>前回データ</em>` : ""}
     </div>
   `;
   applyPanel(panel, panelHtml);
@@ -154,7 +165,6 @@ export async function renderRainCombined(ctx) {
       });
       ctx.addCleanup(() => ctx.player?.stop());
     }
-    if (!ctx.quiet) ctx.map?.invalidate();
   }
 
   return {
@@ -164,4 +174,40 @@ export async function renderRainCombined(ctx) {
     fetchedAt: tiles.fetchedAt || forecast.fetchedAt,
     fromCache: tiles.fromCache || forecast.fromCache
   };
+}
+
+export async function renderRainCombined(ctx) {
+  const panel = ctx.els.panel;
+  const cached = await loadPair(ctx, true, false);
+  if (cached[0].ok || cached[1].ok) {
+    paintRain(ctx, cached[0], cached[1]);
+  }
+  const fromCache = !!(cached[0].fromCache || cached[1].fromCache);
+  if (ctx.cacheOnly || (!fromCache && (cached[0].ok || cached[1].ok))) {
+    return {
+      ok: cached[0].ok || cached[1].ok,
+      reportAt: cached[0].reportAt,
+      dataUpdatedAt: cached[1].dataUpdatedAt || cached[0].reportAt,
+      fetchedAt: cached[1].fetchedAt || cached[0].fetchedAt,
+      fromCache
+    };
+  }
+
+  const fresh = await loadPair(ctx, false, !!ctx.quiet);
+  if (fresh[0].ok || fresh[1].ok) {
+    return paintRain(ctx, fresh[0], fresh[1]);
+  }
+  if (cached[0].ok || cached[1].ok) {
+    return {
+      ok: true,
+      reportAt: cached[0].reportAt,
+      dataUpdatedAt: cached[1].dataUpdatedAt || cached[0].reportAt,
+      fetchedAt: cached[1].fetchedAt || cached[0].fetchedAt,
+      fromCache: true
+    };
+  }
+  if (!ctx.quiet && !panel.querySelector(".time-one")) {
+    panel.innerHTML = errorPanel(fresh[0].message || fresh[1].message);
+  }
+  return fresh[0];
 }

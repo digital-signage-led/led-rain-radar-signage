@@ -122,6 +122,13 @@ export function futureRainFrames(catalog, futureMinutes = 900) {
 
 export async function loadTileSet(kind, options) {
   const key = cacheKey(options.prefecture, kind, options.pointId);
+  if (options.cacheFirst) {
+    const cached = loadLastGood(key);
+    if (cached?.frames?.length) {
+      return { ...cached, ok: true, fromCache: true };
+    }
+    return { ok: false, fromCache: false, frames: [] };
+  }
   try {
     const catalog = await fetchTileCatalog({ force: !!options.force });
     let frames = [];

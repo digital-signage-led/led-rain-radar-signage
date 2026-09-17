@@ -6,6 +6,7 @@ export function fetchFutureRain(options) {
     pointId: options.pointId,
     futureMinutes: options.futureMinutes ?? 900,
     national: options.national,
-    force: !!options.force
+    force: !!options.force,
+    cacheFirst: !!options.cacheFirst
   });
 }

@@ -14,6 +14,10 @@ const isEmbed = params.get("embed") === "1" || isPreview || window.self !== wind
 document.title = `${prefecture.name}｜${content.name}`;
 document.documentElement.classList.remove("is-boot");
 
+if ("serviceWorker" in navigator && !isPreview) {
+  navigator.serviceWorker.register(new URL("../sw.js", import.meta.url)).catch(() => {});
+}
+
 function installStageFrame() {
   const url = new URL(location.href);
   url.searchParams.set("embed", "1");

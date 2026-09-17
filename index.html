@@ -7,8 +7,17 @@
   <title>雨・レーダー</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" href="css/signage.css" as="style">
+  <link rel="modulepreload" href="js/app.js">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/signage.css">
+  <script>
+    try {
+      if (localStorage.getItem("rain-radar-lastgood-v4") || localStorage.getItem("rain-radar-lastgood-v3")) {
+        document.documentElement.classList.remove("is-boot");
+      }
+    } catch (error) { /* ignore */ }
+  </script>
 </head>
 <body>
   <p id="boot-status" role="status">画面を準備しています</p>

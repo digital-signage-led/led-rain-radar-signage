@@ -23,7 +23,9 @@ export function formatYmd(date) {
 }
 
 export function formatStamp(date) {
-  if (!date || Number.isNaN(date.getTime())) return "—";
+  const value = date instanceof Date ? date : (date ? new Date(date) : null);
+  if (!value || Number.isNaN(value.getTime())) return "—";
+  date = value;
   const week = "日月火水木金土"[date.getDay()];
   const hh = String(date.getHours()).padStart(2, "0");
   const mm = String(date.getMinutes()).padStart(2, "0");
