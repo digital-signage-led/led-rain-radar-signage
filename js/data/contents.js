@@ -1,10 +1,10 @@
-/** 雨・レーダーは1つのコンテンツ。旧4IDは同じ画面へエイリアスする。 */
+/** 雨雲レーダーは1つのコンテンツ。旧4IDは同じ画面へエイリアスする。 */
 
 export const CONTENTS = [
   {
     id: "rain",
-    name: "雨・レーダー",
-    shortName: "雨",
+    name: "雨雲レーダー",
+    shortName: "雨雲レーダー",
     family: "rain",
     refreshMs: 60 * 1000,
     description: "雨の予報・雨雲レーダー・今後の雨・降水ナウキャストを1画面で表示します。"

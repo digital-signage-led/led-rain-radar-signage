@@ -78,7 +78,7 @@
     const forecast = cached[forecastKey] && cached[forecastKey].payload;
     root.innerHTML = '<article class="led-screen" data-ready="1"><header class="led-header"><div class="led-title-bar"><h1 class="led-title"></h1></div><div class="led-sub-bar"><div class="led-stamp"></div><div class="led-point"></div></div></header><div class="led-body"><div class="map-stage"><div class="map-canvas"></div><div class="map-timebar"><div class="time-bar-head"><span data-kind>現在</span><strong data-frame-clock>--</strong></div><div class="time-bar-track"><i data-timebar-fill></i><b data-timebar-knob></b></div><div class="time-bar-axis"><span data-timebar-start>--</span><span data-timebar-end>--</span></div></div></div><aside class="info-panel"></aside></div><div class="map-attribution">都道府県界 ／ 降水ナウキャスト・短時間予報 © 気象庁</div></article>';
     const screen = root.querySelector(".led-screen");
-    screen.querySelector(".led-title").textContent = pref.name + "｜雨・レーダー";
+    screen.querySelector(".led-title").textContent = pref.name + "｜雨雲レーダー";
     screen.querySelector(".led-point").textContent = pref.national ? "" : ("県庁所在地 " + pointName(pointId, pref));
     if (pref.national) screen.querySelector(".led-point").hidden = true;
     const stamp = (forecast && (forecast.dataUpdatedAt || forecast.reportAt));
@@ -92,7 +92,7 @@
     if (common.showPoint === false) screen.querySelector(".led-point").hidden = true;
     if (common.showPanel === false) screen.querySelector(".info-panel").hidden = true;
     if (common.showAttribution === false) screen.querySelector(".map-attribution").hidden = true;
-    document.title = pref.name + "｜雨・レーダー";
+    document.title = pref.name + "｜雨雲レーダー";
     document.documentElement.classList.remove("is-boot");
     fetch("data/japan-prefectures.geojson").catch(function () {});
   }
@@ -128,7 +128,7 @@
         const status = (published.status && published.status[key + ":rain"]) || (store.status && store.status[key + ":rain"]) || "published";
         const url = base + "?prefecture=" + encodeURIComponent(key) + "&content=rain";
         const label = status === "published" ? "公開済み" : "下書き";
-        return "<tr><td>" + item.name + "</td><td>雨・レーダー</td><td><span class=\"pill\" data-status=\"" + status + "\">" + label + "</span></td><td class=\"url-cell\"><code>" + url + "</code></td><td><button type=\"button\" data-copy=\"" + url + "\">URLをコピー</button></td></tr>";
+        return "<tr><td>" + item.name + "</td><td>雨雲レーダー</td><td><span class=\"pill\" data-status=\"" + status + "\">" + label + "</span></td><td class=\"url-cell\"><code>" + url + "</code></td><td><button type=\"button\" data-copy=\"" + url + "\">URLをコピー</button></td></tr>";
       }).join("");
       const count = document.getElementById("url-count");
       if (count) count.textContent = Object.keys(PREFECTURE_MASTER).length + " / " + Object.keys(PREFECTURE_MASTER).length;

@@ -10,7 +10,7 @@ assert.equal(PREFECTURES.filter((p) => p.national).length, 1);
 assert.equal(canonicalPrefecture("zenkoku"), "japan");
 assert.equal(CONTENTS.length, 1);
 assert.equal(CONTENTS[0].id, "rain");
-assert.equal(CONTENTS[0].name, "雨・レーダー");
+assert.equal(CONTENTS[0].name, "雨雲レーダー");
 assert.equal(canonicalContent("rain_forecast"), "rain");
 assert.equal(canonicalContent("rain_radar"), "rain");
 assert.equal(canonicalContent("future_rain"), "rain");
