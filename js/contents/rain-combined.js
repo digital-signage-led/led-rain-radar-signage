@@ -27,6 +27,36 @@ function popRow(pops) {
   )).join("");
 }
 
+export function staticPanelHtml(prefecture, point) {
+  if (prefecture.national) {
+    return `
+      <div class="panel-area">全国</div>
+      <p class="wx-text">雨雲レーダー</p>
+      <p class="section-label">日本全国の降水を表示</p>
+      <div class="national-range">
+        <div><span>表示</span><strong>現在〜約6時間先</strong></div>
+        <div><span>データ</span><strong>気象庁</strong></div>
+      </div>
+      <div class="legend">${intensityLegend()}</div>
+      <div class="time-one"><span>更新</span><strong>—</strong></div>
+    `;
+  }
+  return `
+    <div class="panel-area">${point?.name || prefecture.name}</div>
+    <div class="wx-row">
+      <img class="wx-icon" alt="" width="176" height="176" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==">
+      <div>
+        <p class="wx-text">—</p>
+        <p class="temps"><span>気温</span><strong>--℃</strong></p>
+      </div>
+    </div>
+    <div class="section-label">今日の降水確率</div>
+    <div class="pop-row">${popRow({ morning: null, noon: null, evening: null, night: null })}</div>
+    <div class="legend">${intensityLegend()}</div>
+    <div class="time-one"><span>更新</span><strong>—</strong></div>
+  `;
+}
+
 function applyPanel(panel, html) {
   const next = document.createElement("div");
   next.innerHTML = html;
@@ -47,8 +77,9 @@ function applyPanel(panel, html) {
   copy(".time-one");
   const fromIcon = next.querySelector(".wx-icon");
   const toIcon = panel.querySelector(".wx-icon");
-  if (fromIcon && toIcon && toIcon.getAttribute("src") !== fromIcon.getAttribute("src")) {
-    toIcon.setAttribute("src", fromIcon.getAttribute("src"));
+  if (fromIcon && toIcon) {
+    const src = fromIcon.getAttribute("src") || "";
+    if (src && toIcon.getAttribute("src") !== src) toIcon.setAttribute("src", src);
   }
 }
 
@@ -100,12 +131,12 @@ function paintRain(ctx, forecast, tiles) {
   prefetchIcon(forecast.weatherIcon);
 
   const panelHtml = `
-    <div class="panel-area">${national ? "全国" : (forecast.areaName || ctx.prefecture.name)}</div>
+    <div class="panel-area">${national ? "全国" : (ctx.point?.name || forecast.areaName || ctx.prefecture.name)}</div>
     ${national ? `
       <p class="wx-text">雨雲レーダー</p>
       <p class="section-label">日本全国の降水を表示</p>
       <div class="national-range">
-        <div><span>表示</span><strong>現在〜約14時間先</strong></div>
+        <div><span>表示</span><strong>現在〜約6時間先</strong></div>
         <div><span>データ</span><strong>気象庁</strong></div>
       </div>
     ` : forecast.ok ? `
@@ -127,9 +158,14 @@ function paintRain(ctx, forecast, tiles) {
   `;
   applyPanel(panel, panelHtml);
 
-  const playFrames = tiles.frames || [];
+  const playFrames = (tiles.frames || []).filter((frame) => {
+    if (!national) return true;
+    return frame.product !== "rasrf" || frame.member === "immed";
+  });
   const bar = ctx.els.timebar || ctx.els.screen?.querySelector(".map-timebar");
-  if (tiles.ok && playFrames.length) {
+  const playing = !!(ctx.player && !ctx.player.loopsFinished());
+  if (tiles.ok && playFrames.length && !playing) {
+    ctx.playFrames = playFrames;
     const clock = bar?.querySelector("[data-frame-clock]");
     const kindEl = bar?.querySelector("[data-kind]");
     const fillEl = bar?.querySelector("[data-timebar-fill]");
@@ -160,6 +196,11 @@ function paintRain(ctx, forecast, tiles) {
           const pct = `${Math.round(((Number(index) || 0) / max) * 1000) / 10}%`;
           if (fillEl) fillEl.style.width = pct;
           if (knobEl) knobEl.style.left = pct;
+          const list = ctx.playFrames || playFrames;
+          const next = list[index + 1] || list[0];
+          const after = list[index + 2] || list[1];
+          ctx.map?.prefetchOverlay(tileUrl(next));
+          ctx.map?.prefetchOverlay(tileUrl(after));
           return ctx.map?.setOverlay(tileUrl(frame));
         }
       });

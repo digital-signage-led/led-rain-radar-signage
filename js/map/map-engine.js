@@ -7,6 +7,16 @@ const PREF_GEOJSON = new URL("../../data/japan-prefectures.geojson", import.meta
 const TRANSPARENT = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
 const SEA = "#6e9bb8";
 
+function nativeZoomFor(urlTemplate) {
+  if (/\/rasrf\/.*\/immed\//.test(urlTemplate)) return 8;
+  if (/\/rasrf\//.test(urlTemplate)) return 6;
+  return 10;
+}
+
+function tileLooksPresent(img) {
+  return !!(img && img.naturalWidth > 2 && img.naturalHeight > 2);
+}
+
 let leafletPromise = null;
 
 function loadLeaflet() {
@@ -229,6 +239,7 @@ export async function createMap(container, { prefecture, point, interactive = fa
   map.createPane("rainPane");
   map.getPane("rainPane").style.zIndex = 450;
   map.getPane("rainPane").style.pointerEvents = "none";
+  map.getPane("rainPane").style.mixBlendMode = "multiply";
   map.createPane("prefStrokePane");
   map.getPane("prefStrokePane").style.zIndex = 460;
   map.getPane("prefStrokePane").style.pointerEvents = "none";
@@ -308,12 +319,27 @@ export async function createMap(container, { prefecture, point, interactive = fa
         fillOpacity: 0.95
       }).addTo(map);
     },
+    prefetchOverlay(urlTemplate) {
+      if (!urlTemplate || urlTemplate === overlayUrl) return;
+      const z = nativeZoomFor(urlTemplate);
+      const bounds = map.getBounds();
+      const nw = map.project(bounds.getNorthWest(), z).divideBy(256).floor();
+      const se = map.project(bounds.getSouthEast(), z).divideBy(256).floor();
+      for (let x = nw.x; x <= se.x; x += 1) {
+        for (let y = nw.y; y <= se.y; y += 1) {
+          const url = L.Util.template(urlTemplate, { z, x, y, s: "" });
+          const img = new Image();
+          img.decoding = "async";
+          img.crossOrigin = "anonymous";
+          img.src = url;
+          if (img.decode) img.decode().catch(() => {});
+        }
+      }
+    },
     setOverlay(urlTemplate) {
       if (!urlTemplate) return Promise.resolve();
       if (urlTemplate === overlayUrl && overlay) return Promise.resolve();
-      const nativeZoom = /\/rasrf\/.*\/immed\//.test(urlTemplate)
-        ? 8
-        : (/\/rasrf\//.test(urlTemplate) ? 6 : 10);
+      const nativeZoom = nativeZoomFor(urlTemplate);
       if (incoming) {
         incoming.cancel();
         incoming = null;
@@ -337,13 +363,13 @@ export async function createMap(container, { prefecture, point, interactive = fa
           errorTileUrl: TRANSPARENT
         });
         let done = false;
-        let goodTiles = 0;
-        const release = (useLayer) => {
+        let rainTiles = 0;
+        const release = (useLayer, clearExisting = false) => {
           if (done) return;
           done = true;
           incoming = null;
           if (useLayer) {
-            layer.setOpacity(0.88);
+            layer.setOpacity(1);
             if (overlay && overlay !== layer) {
               try { map.removeLayer(overlay); } catch { /* ignore */ }
             }
@@ -351,6 +377,11 @@ export async function createMap(container, { prefecture, point, interactive = fa
             overlayUrl = urlTemplate;
           } else {
             try { map.removeLayer(layer); } catch { /* ignore */ }
+            if (clearExisting && overlay) {
+              try { map.removeLayer(overlay); } catch { /* ignore */ }
+              overlay = null;
+              overlayUrl = "";
+            }
           }
           resolve();
         };
@@ -362,23 +393,33 @@ export async function createMap(container, { prefecture, point, interactive = fa
             resolve();
           }
         };
+        const decodes = [];
         layer.on("tileload", (event) => {
           const img = event?.tile;
-          if (img && img.naturalWidth > 2 && img.naturalHeight > 2) goodTiles += 1;
+          if (!img) return;
+          img.style.background = "transparent";
+          if (img.decode) decodes.push(img.decode().catch(() => {}));
+          if (tileLooksPresent(img)) rainTiles += 1;
         });
         layer.once("load", () => {
-          if (overlay && goodTiles === 0) {
-            release(false);
-            return;
-          }
-          release(true);
+          Promise.all(decodes).finally(() => {
+            if (rainTiles > 0) release(true);
+            else release(false);
+          });
+        });
+        layer.on("tileerror", (event) => {
+          const img = event?.tile;
+          if (!img) return;
+          img.style.visibility = "hidden";
+          img.style.opacity = "0";
+          img.removeAttribute("alt");
         });
         layer.addTo(map);
         window.setTimeout(() => {
           if (done) return;
-          if (goodTiles > 0) release(true);
-          else resolve();
-        }, 900);
+          if (rainTiles > 0) release(true);
+          else release(false);
+        }, 1200);
       });
     },
     invalidate() {
@@ -394,6 +435,14 @@ export async function createMap(container, { prefecture, point, interactive = fa
   setTimeout(refresh, 120);
   setTimeout(refresh, 400);
   return api;
+}
+
+{
+  const q = new URLSearchParams(location.search);
+  if (q.get("embed") === "1" || q.get("preview") === "1" || window.self !== window.top) {
+    loadLeaflet();
+    loadPrefGeo();
+  }
 }
 
 export const MAP_ATTRIBUTION = "都道府県界 ／ 降水ナウキャスト・短時間予報 © 気象庁";

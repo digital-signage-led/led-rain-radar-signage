@@ -49,16 +49,25 @@ export function num(value) {
   return Number.isFinite(n) ? n : null;
 }
 
+const inflightJson = new Map();
+
 export async function fetchJson(url, timeoutMs = 12000) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { cache: "no-store", signal: ctrl.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
+  const running = inflightJson.get(url);
+  if (running) return running;
+  const job = (async () => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { cache: "no-store", signal: ctrl.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+      inflightJson.delete(url);
+    }
+  })();
+  inflightJson.set(url, job);
+  return job;
 }
 
 export async function loadArea() {

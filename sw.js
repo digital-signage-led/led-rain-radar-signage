@@ -1,10 +1,13 @@
-const CACHE_VERSION = "rain-radar-signage-v1";
+const CACHE_VERSION = "rain-radar-signage-v3";
+const TILE_CACHE = "rain-radar-tiles-v2";
+const TILE_LIMIT = 180;
 
 const SHELL = [
   "./",
   "./index.html",
   "./css/signage.css",
   "./js/app.js",
+  "./js/boot-shell.js",
   "./js/signage-view.js",
   "./js/viewport.js",
   "./js/store.js",
@@ -30,11 +33,12 @@ function sameOrigin(url) {
   return url.origin === self.location.origin;
 }
 
-function isImmutableJma(url) {
-  return url.hostname === "www.jma.go.jp" && (
-    url.pathname.includes("/forecast/img/")
-    || (url.pathname.includes("/jmatile/") && url.pathname.endsWith(".png"))
-  );
+function isWeatherIcon(url) {
+  return url.hostname === "www.jma.go.jp" && url.pathname.includes("/forecast/img/");
+}
+
+function isRadarTile(url) {
+  return url.hostname === "www.jma.go.jp" && url.pathname.includes("/jmatile/") && url.pathname.endsWith(".png");
 }
 
 function isJmaJson(url) {
@@ -45,13 +49,20 @@ function isFont(url) {
   return url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
 }
 
-async function cacheFirst(request) {
-  const cached = await caches.match(request);
+async function trimTileCache(cache) {
+  const keys = await cache.keys();
+  if (keys.length <= TILE_LIMIT) return;
+  await Promise.all(keys.slice(0, keys.length - TILE_LIMIT).map((key) => cache.delete(key)));
+}
+
+async function cacheFirst(request, cacheName = CACHE_VERSION) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request);
   if (cached) return cached;
   const res = await fetch(request);
   if (res.ok) {
-    const cache = await caches.open(CACHE_VERSION);
-    cache.put(request, res.clone());
+    await cache.put(request, res.clone());
+    if (cacheName === TILE_CACHE) await trimTileCache(cache);
   }
   return res;
 }
@@ -97,7 +108,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key !== CACHE_VERSION).map((key) => caches.delete(key)));
+    await Promise.all(keys.filter((key) => key !== CACHE_VERSION && key !== TILE_CACHE).map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -110,8 +121,12 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(staleWhileRevalidate(request));
     return;
   }
-  if (isImmutableJma(url) || isFont(url)) {
+  if (isWeatherIcon(url) || isFont(url)) {
     event.respondWith(cacheFirst(request));
+    return;
+  }
+  if (isRadarTile(url)) {
+    event.respondWith(cacheFirst(request, TILE_CACHE));
     return;
   }
   if (isJmaJson(url)) {

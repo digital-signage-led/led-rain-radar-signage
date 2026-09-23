@@ -13,10 +13,22 @@ import {
 } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
+const ADMIN_PREF_KEY = "rain-radar-last-pref";
+
+function readLastPref() {
+  try { return localStorage.getItem(ADMIN_PREF_KEY) || ""; } catch { return ""; }
+}
+
+function rememberSelection(slug) {
+  try { localStorage.setItem(ADMIN_PREF_KEY, slug); } catch { /* ignore */ }
+  const url = new URL(location.href);
+  url.searchParams.set("prefecture", slug);
+  history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+}
 
 const state = {
   store: loadDraft(),
-  prefecture: new URLSearchParams(location.search).get("prefecture") || "iwate",
+  prefecture: new URLSearchParams(location.search).get("prefecture") || readLastPref() || "japan",
   content: "rain",
   preview: null
 };
@@ -39,8 +51,7 @@ function fillSelect(el, items, getValue, getLabel, selected) {
 }
 
 function currentPointId() {
-  const key = comboKey(state.prefecture, state.content);
-  return state.store.points[key] || defaultPoint(state.prefecture)?.id;
+  return defaultPoint(state.prefecture)?.id;
 }
 
 function setPointId(id) {
@@ -119,8 +130,13 @@ function renderPreview() {
   url.searchParams.set("content", state.content);
   url.searchParams.set("point", currentPointId() || "");
   url.searchParams.set("preview", "1");
-  url.searchParams.set("_", String(Date.now()));
-  frame.src = url.href;
+  const href = url.href;
+  if (frame.dataset.href === href && frame.contentWindow) {
+    pushPreviewDesign();
+    return;
+  }
+  frame.dataset.href = href;
+  frame.src = href;
   requestAnimationFrame(fitPreviewFrame);
 }
 
@@ -187,6 +203,7 @@ function bind() {
 
   $("pref-select").addEventListener("change", () => {
     state.prefecture = $("pref-select").value;
+    rememberSelection(state.prefecture);
     fillPoints();
     statusLabel();
     renderPreview();
@@ -255,6 +272,7 @@ function bind() {
 }
 
 bind();
+rememberSelection(state.prefecture);
 renderPreview();
 renderUrls();
 window.addEventListener("resize", fitPreviewFrame);

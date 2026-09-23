@@ -56,6 +56,7 @@ export function errorPanel(message) {
 
 export function playController({ frames, playMs, onFrame, holdMs = 2400, loops = 10, onLoopsDone }) {
   let index = 0;
+  let shown = 0;
   let timer = 0;
   let stopped = false;
   let gen = 0;
@@ -67,6 +68,7 @@ export function playController({ frames, playMs, onFrame, holdMs = 2400, loops =
     if (stopped || !frames.length || waiting) return;
     const myGen = gen;
     const current = index;
+    shown = current;
     const isLast = current === frames.length - 1;
     const delay = isLast ? holdMs : (playMs || 1800);
     index = (current + 1) % frames.length;
@@ -93,6 +95,13 @@ export function playController({ frames, playMs, onFrame, holdMs = 2400, loops =
     loopsFinished() {
       return waiting;
     },
+    current() {
+      return frames[shown] ? { frame: frames[shown], index: shown, total: frames.length } : null;
+    },
+    replay() {
+      if (stopped || !frames[shown]) return Promise.resolve();
+      return Promise.resolve(onFrame(frames[shown], shown, frames.length));
+    },
     setFrames(next) {
       const incoming = Array.isArray(next) && next.length ? next : null;
       if (!incoming) {
@@ -104,6 +113,7 @@ export function playController({ frames, playMs, onFrame, holdMs = 2400, loops =
         }
         return;
       }
+      if (!waiting && !stopped && frames.length) return;
       frames = incoming;
       index = 0;
       cycle = 0;

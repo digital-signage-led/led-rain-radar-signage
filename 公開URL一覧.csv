@@ -1,4 +1,4 @@
-﻿項目,値
+項目,値
 共通URL,https://digital-signage-led.github.io/led-rain-radar-signage/
 管理画面,https://digital-signage-led.github.io/led-rain-radar-signage/admin.html
 URL維持,同じGitHub Pagesの公開先と、prefecture・contentのパラメータ名／値を維持すれば、内容を修正しても一覧のURLは変わりません。

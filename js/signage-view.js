@@ -1,10 +1,9 @@
-import { renderRainCombined } from "./contents/rain-combined.js";
+import { renderRainCombined, staticPanelHtml } from "./contents/rain-combined.js";
 import { getContent } from "./data/contents.js";
 import { defaultPoint, getPoint } from "./data/observation-points.js";
-import { getPrefecture, regionOf } from "./data/prefectures.js";
+import { getPrefecture } from "./data/prefectures.js";
 import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js";
 import { formatStamp, nextForecastRefreshDelay } from "./services/jma-common.js";
-import { hasLastGood } from "./services/cache.js";
 import { settingsForSignage } from "./store.js";
 import { applyDesignTokens, fitFixedScreen, measureVisibleBox, FIXED_DESIGN } from "./viewport.js";
 
@@ -83,7 +82,7 @@ export async function mountSignage(root, options = {}) {
   const prefecture = getPrefecture(options.prefecture);
   const content = getContent(options.content);
   const published = options.settings || settingsForSignage(prefecture.slug, content.id);
-  const point = options.point || getPoint(options.pointId || published.pointId, prefecture.slug) || defaultPoint(prefecture.slug);
+  const point = defaultPoint(prefecture.slug) || getPoint(options.pointId || published.pointId, prefecture.slug);
   const common = published.common || {};
   const contentSettings = published.content || published.contents?.[content.id] || {};
   const cleanups = [];
@@ -105,15 +104,10 @@ export async function mountSignage(root, options = {}) {
   els.screen.dataset.content = content.id;
   els.title.textContent = `${prefecture.name}｜${content.name}`;
   if (!quiet) {
-    els.point.textContent = prefecture.national ? "" : (point ? `観測地点 ${point.name}` : "");
+    els.point.textContent = prefecture.national ? "" : (point ? `県庁所在地 ${point.name}` : "");
     els.attr.textContent = MAP_ATTRIBUTION;
-    if (!hasLastGood() && !els.panel.querySelector(".time-one")) {
-      els.panel.innerHTML = `
-        <div class="panel-kicker">${content.name}</div>
-        <div class="panel-area">${prefecture.name}${!prefecture.national && point ? `／${point.name}` : ""}</div>
-        <p class="wx-hint">${content.description}</p>
-        <div class="time-grid"><div><span class="k">対象地域</span><strong>${regionOf(prefecture.slug).name}</strong></div></div>
-      `;
+    if (!els.panel.querySelector(".time-one")) {
+      els.panel.innerHTML = staticPanelHtml(prefecture, point);
     }
     applyDesignTokens(els.screen, { common });
     applyVisibility(els, common);
@@ -171,24 +165,26 @@ export async function mountSignage(root, options = {}) {
     return data;
   };
 
-  const cached = await applyData(true, true);
-  if (!map) {
-    map = await createMap(els.mapCanvas, {
+  const mapPromise = map
+    ? Promise.resolve(map)
+    : createMap(els.mapCanvas, {
       prefecture,
       point,
       interactive: !!options.interactive
     });
-    ctx.map = map;
-  }
+  const cachePromise = applyData(true, true);
+  map = await mapPromise;
+  ctx.map = map;
   if (!quiet) fitTo();
-  const data = await applyData(!!cached?.ok || quiet, false);
+  const cached = await cachePromise;
+  ctx.player?.replay?.();
   const api = {
     prefecture,
     content,
     point,
     map,
     els,
-    data,
+    data: cached,
     player: ctx.player || null,
     async refresh() {
       if (ctx.player && !ctx.player.loopsFinished()) return api;
@@ -205,6 +201,11 @@ export async function mountSignage(root, options = {}) {
   refreshNow = () => {
     api.refresh();
   };
+  applyData(true, false).then((live) => {
+    if (!live?.ok) return;
+    api.data = live;
+    api.player = ctx.player || api.player;
+  });
   return api;
 }
 

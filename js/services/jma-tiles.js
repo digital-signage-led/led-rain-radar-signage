@@ -7,6 +7,7 @@ const RASRF = "https://www.jma.go.jp/bosai/jmatile/data/rasrf/targetTimes.json";
 
 const TILE_CACHE_TTL = 60 * 1000;
 let frameMemo = { at: 0, value: null };
+let catalogInflight = null;
 
 function hasElement(entry, name) {
   const elems = entry?.elements || entry?.element || [];
@@ -60,28 +61,34 @@ function uniqueFrames(list) {
 export async function fetchTileCatalog(options = {}) {
   const now = Date.now();
   if (!options.force && frameMemo.value && now - frameMemo.at < TILE_CACHE_TTL) return frameMemo.value;
+  if (catalogInflight) return catalogInflight;
   const q = `?_=${now}`;
-  const [n1, n2, rasrf] = await Promise.all([
-    fetchJson(NOWC_N1 + q),
-    fetchJson(NOWC_N2 + q),
-    fetchJson(RASRF + q).catch(() => [])
-  ]);
-  const past = sortByValid(n1).filter((d) => hasElement(d, "hrpns")).map((d) => toFrame(d, "past", "hrpns"));
-  const nowcFc = sortByValid(n2).filter((d) => hasElement(d, "hrpns")).map((d) => toFrame(d, "forecast", "hrpns"));
-  const rasrfAll = sortByValid(rasrf).filter((d) => hasElement(d, "rasrf")).map((d) => toFrame(d, "forecast", "rasrf"));
-  const latestObs = past[past.length - 1] || null;
-  const latestObsMs = latestObs ? parseNowcMs(latestObs.validtime) : null;
-  const catalog = {
-    fetchedAt: new Date(now),
-    dataUpdatedAt: latestObs?.date || rasrfAll[0]?.date || null,
-    past,
-    nowcastForecast: nowcFc,
-    rasrf: rasrfAll,
-    latestObs,
-    latestObsMs
-  };
-  frameMemo = { at: now, value: catalog };
-  return catalog;
+  catalogInflight = (async () => {
+    const [n1, n2, rasrf] = await Promise.all([
+      fetchJson(NOWC_N1 + q),
+      fetchJson(NOWC_N2 + q),
+      fetchJson(RASRF + q).catch(() => [])
+    ]);
+    const past = sortByValid(n1).filter((d) => hasElement(d, "hrpns")).map((d) => toFrame(d, "past", "hrpns"));
+    const nowcFc = sortByValid(n2).filter((d) => hasElement(d, "hrpns")).map((d) => toFrame(d, "forecast", "hrpns"));
+    const rasrfAll = sortByValid(rasrf).filter((d) => hasElement(d, "rasrf")).map((d) => toFrame(d, "forecast", "rasrf"));
+    const latestObs = past[past.length - 1] || null;
+    const latestObsMs = latestObs ? parseNowcMs(latestObs.validtime) : null;
+    const catalog = {
+      fetchedAt: new Date(now),
+      dataUpdatedAt: latestObs?.date || rasrfAll[0]?.date || null,
+      past,
+      nowcastForecast: nowcFc,
+      rasrf: rasrfAll,
+      latestObs,
+      latestObsMs
+    };
+    frameMemo = { at: now, value: catalog };
+    return catalog;
+  })().finally(() => {
+    catalogInflight = null;
+  });
+  return catalogInflight;
 }
 
 export function radarFrames(catalog, pastMinutes = 60) {
@@ -103,7 +110,7 @@ export function nowcastFrames(catalog, horizonMinutes = 60) {
   return uniqueFrames([...current, ...future]);
 }
 
-export function futureRainFrames(catalog, futureMinutes = 900) {
+export function futureRainFrames(catalog, futureMinutes = 900, options = {}) {
   const nowMs = catalog.latestObsMs || Date.now();
   const nowcastCut = nowMs + 60 * 60 * 1000;
   const futureCut = nowMs + Math.max(60, Number(futureMinutes) || 900) * 60 * 1000;
@@ -117,7 +124,8 @@ export function futureRainFrames(catalog, futureMinutes = 900) {
     const ms = parseNowcMs(f.validtime);
     return ms != null && ms > nowMs + 55 * 60 * 1000 && ms <= futureCut;
   });
-  return uniqueFrames([...current, ...near, ...later("immed"), ...later("none")]);
+  const far = options.national ? [] : later("none");
+  return uniqueFrames([...current, ...near, ...later("immed"), ...far]);
 }
 
 export async function loadTileSet(kind, options) {
@@ -134,7 +142,7 @@ export async function loadTileSet(kind, options) {
     let frames = [];
     if (kind === "rain_radar") frames = radarFrames(catalog, options.pastMinutes);
     else if (kind === "precipitation_nowcast") frames = nowcastFrames(catalog, options.horizonMinutes);
-    else frames = futureRainFrames(catalog, options.futureMinutes);
+    else frames = futureRainFrames(catalog, options.futureMinutes, { national: !!options.national });
     if (!frames.length) throw new Error("タイル時刻が空です");
     const payload = {
       ok: true,

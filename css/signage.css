@@ -150,13 +150,20 @@ html.is-boot #boot-status { display: flex; }
   line-height: 0;
   text-indent: -9999px;
 }
-.leaflet-tile:not(.leaflet-tile-loaded) {
+.leaflet-tile:not(.leaflet-tile-loaded),
+.leaflet-container img.leaflet-tile[src=""],
+.wx-icon:not([src]),
+.wx-icon[src=""] {
   visibility: hidden;
   opacity: 0;
 }
-.rain-overlay {
-  image-rendering: auto;
+.leaflet-rainPane {
   mix-blend-mode: multiply;
+}
+.rain-overlay,
+.leaflet-tile.rain-overlay {
+  image-rendering: auto;
+  background: transparent !important;
 }
 
 .leaflet-prefFillPane path,

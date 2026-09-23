@@ -4,10 +4,19 @@ import { applyVisibility, mountSignage, refreshDelayFor } from "./signage-view.j
 import { settingsForPreview } from "./store.js";
 import { applyDesignTokens } from "./viewport.js";
 
+const LAST_PREF_KEY = "rain-radar-last-pref";
+function readLastPref() {
+  try { return localStorage.getItem(LAST_PREF_KEY) || ""; } catch { return ""; }
+}
+function rememberPref(slug) {
+  try { localStorage.setItem(LAST_PREF_KEY, slug); } catch { /* ignore */ }
+}
+
 const params = new URLSearchParams(location.search);
-const prefecture = getPrefecture(params.get("prefecture") || params.get("pref") || "tokyo");
+const prefecture = getPrefecture(params.get("prefecture") || params.get("pref") || readLastPref() || "tokyo");
+rememberPref(prefecture.slug);
 const content = getContent(params.get("content") || "rain");
-const pointId = params.get("point") || "";
+const pointId = params.get("point") || params.get("location") || "";
 const isPreview = params.get("preview") === "1";
 const isEmbed = params.get("embed") === "1" || isPreview || window.self !== window.top;
 
