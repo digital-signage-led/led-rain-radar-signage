@@ -61,7 +61,7 @@
 
   function paintSignage() {
     const q = params();
-    const isEmbed = q.get("embed") === "1" || q.get("preview") === "1" || window.self !== window.top;
+    const isEmbed = q.get("embed") === "1" || q.get("preview") === "1";
     if (!isEmbed) return;
     const root = document.getElementById("app");
     if (!root || root.querySelector(".led-screen")) return;

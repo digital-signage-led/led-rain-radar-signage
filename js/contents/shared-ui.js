@@ -54,7 +54,7 @@ export function errorPanel(message) {
   return `<div class="data-error">${message || "気象データを取得できませんでした"}</div>`;
 }
 
-export function playController({ frames, playMs, onFrame, holdMs = 2400, loops = 10, onLoopsDone }) {
+export function playController({ frames, playMs, onFrame, holdMs = 2400, loops = 3, onLoopsDone }) {
   let index = 0;
   let shown = 0;
   let timer = 0;
@@ -62,7 +62,7 @@ export function playController({ frames, playMs, onFrame, holdMs = 2400, loops =
   let gen = 0;
   let cycle = 0;
   let waiting = false;
-  const maxLoops = Math.max(1, Number(loops) || 10);
+  const maxLoops = Math.max(1, Number(loops) || 3);
 
   const step = () => {
     if (stopped || !frames.length || waiting) return;

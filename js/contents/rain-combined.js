@@ -184,7 +184,7 @@ function paintRain(ctx, forecast, tiles) {
           ? Number(ctx.contentSettings.playMs)
           : 700,
         holdMs: 1000,
-        loops: 10,
+        loops: 3,
         onLoopsDone() {
           ctx.onPlayLoopsDone?.();
         },

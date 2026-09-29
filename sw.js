@@ -1,4 +1,4 @@
-const CACHE_VERSION = "rain-radar-signage-v4";
+const CACHE_VERSION = "rain-radar-signage-v5";
 const TILE_CACHE = "rain-radar-tiles-v2";
 const TILE_LIMIT = 180;
 

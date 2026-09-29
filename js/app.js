@@ -18,7 +18,7 @@ rememberPref(prefecture.slug);
 const content = getContent(params.get("content") || "rain");
 const pointId = params.get("point") || params.get("location") || "";
 const isPreview = params.get("preview") === "1";
-const isEmbed = params.get("embed") === "1" || isPreview || window.self !== window.top;
+const isStage = params.get("embed") === "1" || isPreview;
 
 document.title = `${prefecture.name}｜${content.name}`;
 document.documentElement.classList.remove("is-boot");
@@ -37,9 +37,12 @@ function installStageFrame() {
   frame.setAttribute("scrolling", "no");
   document.body.replaceChildren(frame);
   const fit = () => {
-    const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-    const ox = (window.innerWidth - 1920 * scale) / 2;
-    const oy = (window.innerHeight - 1080 * scale) / 2;
+    const view = window.visualViewport;
+    const width = view?.width || window.innerWidth;
+    const height = view?.height || window.innerHeight;
+    const scale = Math.min(width / 1920, height / 1080);
+    const ox = (width - 1920 * scale) / 2;
+    const oy = (height - 1080 * scale) / 2;
     frame.style.cssText = [
       "position:absolute",
       "left:0",
@@ -53,9 +56,10 @@ function installStageFrame() {
   };
   fit();
   window.addEventListener("resize", fit);
+  window.visualViewport?.addEventListener("resize", fit);
 }
 
-if (!isEmbed) {
+if (!isStage) {
   installStageFrame();
 } else {
   const root = document.getElementById("app");
