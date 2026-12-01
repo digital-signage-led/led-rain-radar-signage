@@ -65,7 +65,10 @@ function fillStyle(feature, currentId, national) {
   return {
     stroke: false,
     fillColor: focus ? "#d5d8dc" : "#b4b8be",
-    fillOpacity: focus ? 0.96 : 0.7
+    fillOpacity: focus ? 0.96 : 0.7,
+    /* 高精細県境を Leaflet 側で再簡略化しない */
+    smoothFactor: 0,
+    precision: 1e4
   };
 }
 
@@ -74,10 +77,12 @@ function strokeStyle(feature, currentId, national) {
   return {
     fill: false,
     color: focus ? "#3d424a" : "#7a8088",
-    weight: national ? 1.4 : (focus ? 3.4 : 1.5),
+    weight: national ? 1.4 : (focus ? 3.2 : 1.5),
     opacity: 1,
     lineJoin: "round",
-    lineCap: "round"
+    lineCap: "round",
+    smoothFactor: 0,
+    precision: 1e4
   };
 }
 
